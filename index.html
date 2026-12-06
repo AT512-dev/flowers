@@ -18,7 +18,9 @@
   #badge { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
     color: rgba(255,255,255,0.5); font-size: 11px; letter-spacing: 0.06em; pointer-events: none;
     white-space: nowrap; transition: opacity .28s ease, transform .28s ease; }
-  #message { position: fixed; top: 42px; left: 50%; transform: translateX(-50%); z-index: 10;
+  #badge { display: none !important; }
+  #message.strong { font-size: 17px; font-weight: 400; color: rgba(255,214,228,0.95); text-shadow: 0 0 14px rgba(255,120,170,0.55); }
+  #message { position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 10;
     width: min(90vw, 560px); text-align: center; color: rgba(255,228,238,0.58); font-size: 12px;
     font-weight: 300; letter-spacing: 0.02em; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
 
@@ -63,6 +65,7 @@
     border: 1px solid rgba(255,255,255,0.1); border-radius: 28px; }
   #strip::-webkit-scrollbar { display: none; }
   #strip.show { display: flex; }
+  #strip button.broken { color: #ff9bb0; font-size: 18px; background: rgba(255,80,110,0.15); border-color: rgba(255,120,140,0.5); }
   #strip button { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 2px solid transparent;
     padding: 0; overflow: hidden; background: #222; opacity: .55; transition: all .2s ease; }
   #strip button.active { border-color: #ffc3d3; opacity: 1; transform: scale(1.06); }
@@ -89,10 +92,12 @@
   .start-card { padding: 28px 24px; }
   .start-card h1 { font-size: clamp(30px, 7.5vw, 48px); font-weight: 300; letter-spacing: 0.05em; margin: 0 0 14px; }
   .start-card p { font-size: clamp(13px, 3.2vw, 16px); font-weight: 300; color: rgba(255,255,255,0.62); margin: 0 0 32px; line-height: 1.8; }
+  .start-card p#startSub { margin-bottom: 14px; }
+  .start-card p.note { font-size: clamp(12px, 3vw, 14px); color: rgba(255,200,215,0.6); max-width: 26em; margin: 0 auto 32px; font-style: italic; }
   .start-card button { border: 1px solid rgba(255,255,255,0.3); border-radius: 999px; padding: 12px 36px;
     background: rgba(255,255,255,0.08); font-size: 14px; font-weight: 300; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .start-card button:hover { background: rgba(255,255,255,0.18); }
-  @media (max-width: 560px) { #badge { font-size: 10px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; } #message { top: 38px; font-size: 11px; } }
+  @media (max-width: 560px) { #message.strong { font-size: 15px; } #badge { font-size: 10px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; } #message { top: 20px; font-size: 11px; } }
 </style>
 </head>
 <body>
@@ -112,7 +117,7 @@
 <input id="file" type="file" accept="image/*">
 <div id="dropHint">აქ ჩააგდე ფოტო</div>
 <div id="error" role="status"></div>
-<div id="start"><div class="start-card"><h1 id="startTitle"></h1><p id="startSub"></p><button id="openBtn" type="button"></button></div></div>
+<div id="start"><div class="start-card"><h1 id="startTitle"></h1><p id="startSub"></p><p id="startNote" class="note"></p><button id="openBtn" type="button"></button></div></div>
 
 <script>
 // ============================================================================
@@ -126,12 +131,34 @@ const STRINGS = {
   upload: "ატვირთე ფოტო",
   startTitle: "შენთვის, ნია",
   startSubtitle: "ყვავილები, რომლებიც არასოდეს დაჭკნება",
+  startNote: "რეალური რომ მომეტანა, ალბათ სახლში ომი ატყდებოდა, ეს კი უსაფრთხოა 🌷 ისეთ ადგილას არის, სადაც შენები ვერასდროს იპოვიან 😆",
   startButton: "გახსენი",
+  // Fallback lines (used if a flower/photo has no line of its own)
   messages: [
-    "ყოველი ყვავილი შენი ღიმილის მსგავსია",
-    "შენ ჩემი ყველაზე ლამაზი ყვავილი ხარ",
     "მიყვარხარ, ნია",
     "ჩემი ბუკეტი მხოლოდ შენთვის"
+  ],
+  // Flowers whose message is shown bigger and brighter
+  boldFlowers: ["lily"],
+  // One line per flower (edit freely)
+  flowerMessages: {
+    lily:      "ჩემი ფავორიტი ჰაკერული შეტევა შენს გულზეა 💘",
+    rose:      "ყოველი ვარდი შენ მახსენებს",
+    spider:    "შენ განსაკუთრებული ხარ, ცეცხლივით ნათელი",
+    sunflower: "შენ ჩემი მზე ხარ",
+    lavender:  "შენთან სიმშვიდეს ვგრძნობ",
+    hydrangea: "შენთან ყოველი დღე უფრო ფერადია",
+    bouquet:   "ჩემი ბუკეტი მხოლოდ შენთვის"
+  },
+  // One line per photo, in the same order as PHOTO_LIST (photo 1 = first line)
+  photoMessages: [
+    "მიყვარხარ, ნია",
+    "შენი ღიმილი ჩემი საყვარელი სანახაობაა",
+    "შენს თვალებში ვიკარგები",
+    "შენთან ერთად ყველა ადგილი განსაკუთრებულია",
+    "შენ ჩემი ყველაზე ლამაზი ყვავილი ხარ",
+    "ეს ყვავილები შენთვის, ჩემო სიყვარულო",
+    "შენ იმსახურებ ყვავილებით სავსე სამყაროს"
   ]
 };
 // Paste a full data:image/jpeg;base64,... URL between the quotes to embed her photo.
@@ -1354,7 +1381,7 @@ const promptEl = document.getElementById('photoPrompt');
 const stripEl = document.getElementById('strip');
 const sheetEl = document.getElementById('sheet');
 let msgIndex = -1;
-let photoList = [...PHOTO_LIST]; if (PHOTO_DATA_URL) photoList.unshift(PHOTO_DATA_URL);
+let photoList = PHOTO_LIST.map(p => p + '?v=2'); if (PHOTO_DATA_URL) photoList.unshift(PHOTO_DATA_URL);
 let photoIndex = 0; const photoCache = [];
 const COLORS = {
   lily: ['#ff9bbd', '#e0306a'], rose: ['#ff7a8c', '#b0102c'], spider: ['#ff6b6b', '#c40d25'],
@@ -1381,7 +1408,7 @@ function buildStrip() {
   stripEl.innerHTML = '';
   photoList.forEach((src, i) => {
     const b = document.createElement('button'); b.dataset.i = i; b.setAttribute('aria-label', 'ფოტო ' + (i + 1));
-    const im = document.createElement('img'); im.src = src; im.alt = ''; im.onerror = () => { b.style.display = 'none'; };
+    const im = document.createElement('img'); im.src = src; im.alt = ''; im.onerror = () => { b.classList.add('broken'); b.textContent = '!'; b.title = 'ვერ მოიძებნა: ' + src; console.warn('Photo not found:', src); };
     b.appendChild(im); stripEl.appendChild(b);
   });
   const add = document.createElement('button'); add.className = 'add'; add.textContent = '+'; add.setAttribute('aria-label', STRINGS.upload);
@@ -1500,6 +1527,7 @@ bloom.phase = 'hold';
 bloom.progress = 0.0;
 document.getElementById('startTitle').textContent = STRINGS.startTitle;
 document.getElementById('startSub').textContent = STRINGS.startSubtitle;
+document.getElementById('startNote').textContent = STRINGS.startNote;
 document.getElementById('openBtn').textContent = STRINGS.startButton;
 document.getElementById('uploadBtn').textContent = STRINGS.upload;
 refreshPhotoUI();
@@ -1675,7 +1703,9 @@ function frameLoop(now) {
       bloom.phase = 'idle';
       if (currentFlower !== 'photo' || PHOTO) {
         msgIndex = (msgIndex + 1) % STRINGS.messages.length;
-        messageEl.textContent = STRINGS.messages[msgIndex];
+        const own = currentFlower === 'photo' ? STRINGS.photoMessages[photoIndex] : STRINGS.flowerMessages[currentFlower];
+        messageEl.textContent = own || STRINGS.messages[msgIndex];
+        messageEl.classList.toggle('strong', currentFlower !== 'photo' && STRINGS.boldFlowers.includes(currentFlower));
         messageEl.style.opacity = '1';
       }
     }
